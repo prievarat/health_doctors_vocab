@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dr. English Learning Modules - Final</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        /* Custom scrollbar for medical feel */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .drag-source { cursor: grab; }
+        .drag-source:active { cursor: grabbing; }
+        .drop-target { min-height: 200px; border-style: dashed; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // --- ICONS ---
+        const IconBase = ({ children, className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{children}</svg>
+        );
+        const Stethoscope = ({ className }) => (
+            <IconBase className={className}><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" /><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" /><circle cx="20" cy="10" r="2" /></IconBase>
+        );
+        const CheckCircle = ({ className }) => (
+            <IconBase className={className}><path d="M22 11.08V12a10 10 0 1 1-5.6-8.8" /><path d="M16 12L12 16L10 14" /></IconBase>
+        );
+        const XCircle = ({ className }) => (
+            <IconBase className={className}><circle cx="12" cy="12" r="10" /><path d="M15 9l-6 6" /><path d="M9 9l6 6" /></IconBase>
+        );
+        const Zap = ({ className }) => (
+            <IconBase className={className}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></IconBase>
+        );
+        const ClipboardList = ({ className }) => (
+            <IconBase className={className}><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M15 2H9a1 1 0 0 0-1 1v1h8V3a1 1 0 0 0-1-1z" /><path d="M8 10h8" /><path d="M8 14h8" /><path d="M8 18h8" /></IconBase>
+        );
+        const RefreshCw = ({ className }) => (
+            <IconBase className={className}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></IconBase>
+        );
+        const Droplet = ({ className }) => (
+            <IconBase className={className}><path d="M12 2.69l5.66 5.66c3.48 3.48 3.48 9.1 0 12.58l-1.41 1.41c-3.48 3.48-9.1 3.48-12.58 0L2.69 20.94c-3.48-3.48-3.48-9.1 0-12.58L8.35 2.69a6 6 0 0 1 3.65-1.69a6 6 0 0 1 3.66 1.69z" /></IconBase>
+        );
+        const Shuffle = ({ className }) => (
+            <IconBase className={className}><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" /></IconBase>
+        );
+        const ListChecks = ({ className }) => (
+            <IconBase className={className}><path d="M11 15L14 18L22 10" /><path d="M2 17h6" /><path d="M2 13h6" /><path d="M2 9h6" /><path d="M2 5h6" /></IconBase>
+        );
+
+
+        // --- DATA STRUCTURES ---
+
+        const ILLNESSES = [
+          { id: 'flu', name: 'The Flu (Influenza)', symptoms: ['High fever', 'Body aches', 'Fatigue', 'Dry cough', 'Headache'] },
+          { id: 'cold', name: 'Common Cold', symptoms: ['Runny nose', 'Sneezing', 'Sore throat', 'Mild fatigue'] },
+          { id: 'food_poisoning', name: 'Food Poisoning', symptoms: ['Vomiting', 'Nausea', 'Stomach cramps', 'Diarrhea', 'Headache'] },
+          { id: 'migraine', name: 'Migraine', symptoms: ['Severe headache', 'Sensitivity to light/sound', 'Nausea'] },
+          { id: 'broken_leg', name: 'Broken Leg', symptoms: ['Severe pain in leg', 'Swelling', 'Inability to walk', 'Bruising'] },
+          { id: 'sunburn', name: 'Sunburn', symptoms: ['Red skin', 'Painful to touch', 'Peeling skin', 'Swelling'] },
+          { id: 'insomnia', name: 'Insomnia', symptoms: ['Difficulty falling asleep', 'Waking up often', 'Tiredness', 'Fatigue'] },
+          { id: 'hay_fever', name: 'Hay Fever (Pollen Allergy)', symptoms: ['Sneezing', 'Itchy eyes', 'Runny nose', 'Tiredness'] },
+          { id: 'toothache', name: 'Toothache', symptoms: ['Sharp pain in tooth', 'Swelling in jaw', 'Headache'] },
+          { id: 'asthma', name: 'Asthma Attack', symptoms: ['Shortness of breath', 'Wheezing', 'Tight chest'] },
+          { id: 'sprained_ankle', name: 'Sprained Ankle', symptoms: ['Swollen ankle', 'Pain when walking', 'Bruising', 'Swelling'] },
+          { id: 'depression', name: 'Depression', symptoms: ['Sadness', 'Loss of interest', 'Fatigue', 'Changes in appetite', 'Difficulty falling asleep'] },
+          { id: 'chickenpox', name: 'Chickenpox', symptoms: ['Itchy rash/spots', 'Fever', 'Tiredness'] },
+          { id: 'high_blood_pressure', name: 'High Blood Pressure', symptoms: ['Headache', 'Dizziness', 'Shortness of breath'] },
+          { id: 'concussion', name: 'Concussion', symptoms: ['Headache', 'Confusion', 'Dizziness', 'Nausea', 'Vomiting'] }
+        ];
+
+        const VOCAB_LIST = [
+          { eng: 'The flu (influenza)', hun: 'influenza', type: 'disease' },
+          { eng: 'High fever', hun: 'magas láz', type: 'symptom' },
+          { eng: 'Body aches', hun: 'testfájdalom', type: 'symptom' },
+          { eng: 'Fatigue', hun: 'kimerültség / fáradtság', type: 'symptom' },
+          { eng: 'Dry cough', hun: 'száraz köhögés', type: 'symptom' },
+          { eng: 'Bed rest', hun: 'ágynyugalom', type: 'cure' },
+          { eng: 'Drink plenty of fluids', hun: 'bőséges folyadékfogyasztás', type: 'cure' },
+          { eng: 'Painkillers (e.g., ibuprofen)', hun: 'fájdalomcsillapítók (pl. ibuprofen)', type: 'cure' },
+          { eng: 'Common cold', hun: 'megfázás / nátha', type: 'disease' },
+          { eng: 'Runny nose', hun: 'orrfolyás', type: 'symptom' },
+          { eng: 'Sneezing', hun: 'tüsszögés', type: 'symptom' },
+          { eng: 'Sore throat', hun: 'torokfájás', type: 'symptom' },
+          { eng: 'Mild fatigue', hun: 'enyhe fáradtság', type: 'symptom' },
+          { eng: 'Hot tea with honey', hun: 'mézes forró tea', type: 'cure' },
+          { eng: 'Food poisoning', hun: 'ételmérgezés', type: 'disease' },
+          { eng: 'Vomiting', hun: 'hányás', type: 'symptom' },
+          { eng: 'Nausea', hun: 'hányinger', type: 'symptom' },
+          { eng: 'Stomach cramps', hun: 'gyomorgörcsök', type: 'symptom' },
+          { eng: 'Diarrhea', hun: 'hasmenés', type: 'symptom' },
+          { eng: 'Dietary changes (low salt/sugar)', hun: 'étrendi változtatások (kevés só/cukor)', type: 'cure' },
+          { eng: 'Migraine', hun: 'migrén', type: 'disease' },
+          { eng: 'Severe headache', hun: 'erős fejfájás', type: 'symptom' },
+          { eng: 'Sensitivity to light/sound', hun: 'fény- és hangérzékenység', type: 'symptom' },
+          { eng: 'Lie down in a dark, quiet room', hun: 'lefekvés sötét, csendes szobában', type: 'cure' },
+          { eng: 'Broken leg', hun: 'törött láb', type: 'disease' },
+          { eng: 'Severe pain in leg', hun: 'erős fájdalom a lábban', type: 'symptom' },
+          { eng: 'Swelling', hun: 'duzzanat', type: 'symptom' },
+          { eng: 'Inability to walk', hun: 'járásképtelenség', type: 'symptom' },
+          { eng: 'Plaster cast', hun: 'gipsz', type: 'cure' },
+          { eng: 'Use crutches', hun: 'mankó használata', type: 'cure' },
+          { eng: 'Sunburn', hun: 'napégés', type: 'disease' },
+          { eng: 'Red skin', hun: 'vörös bőr', type: 'symptom' },
+          { eng: 'Painful to touch', hun: 'érintésre fájdalmas', type: 'symptom' },
+          { eng: 'Peeling skin', hun: 'hámló bőr', type: 'symptom' },
+          { eng: 'Soothing cream/ointment', hun: 'nyugtató krém/kenőcs', type: 'cure' },
+          { eng: 'Insomnia', hun: 'álmatlanság', type: 'disease' },
+          { eng: 'Difficulty falling asleep', hun: 'elalvási nehézség', type: 'symptom' },
+          { eng: 'Waking up often', hun: 'gyakori ébredés', type: 'symptom' },
+          { eng: 'Tiredness', hun: 'fáradtság', type: 'symptom' },
+          { eng: 'Sleeping pills', hun: 'altatók', type: 'cure' },
+          { eng: 'Therapy/counseling', hun: 'terápia/tanácsadás', type: 'cure' },
+          { eng: 'Hay fever (pollen allergy)', hun: 'szénanátha (pollenallergia)', type: 'disease' },
+          { eng: 'Itchy eyes', hun: 'viszkető szemek', type: 'symptom' },
+          { eng: 'Stay indoors', hun: 'otthon maradni / bent maradni', type: 'cure' },
+          { eng: 'Toothache', hun: 'fogfájás', type: 'disease' },
+          { eng: 'Sharp pain in tooth', hun: 'éles fogfájás', type: 'symptom' },
+          { eng: 'Swelling in jaw', hun: 'állkapocs duzzanata', type: 'symptom' },
+          { eng: 'Headache', hun: 'fejfájás', type: 'symptom' },
+          { eng: 'Visit a dentist', hun: 'fogorvos felkeresése', type: 'cure' },
+          { eng: 'Warm compress', hun: 'meleg borogatás', type: 'cure' },
+          { eng: 'Asthma attack', hun: 'asztmás roham', type: 'disease' },
+          { eng: 'Shortness of breath', hun: 'légszomj', type: 'symptom' },
+          { eng: 'Wheezing', hun: 'zihálás', type: 'symptom' },
+          { eng: 'Tight chest', hun: 'mellkasi szorítás', type: 'symptom' },
+          { eng: 'Sprained ankle', hun: 'bokaficam', type: 'disease' },
+          { eng: 'Swollen ankle', hun: 'duzzadt boka', type: 'symptom' },
+          { eng: 'Pain when walking', hun: 'fájdalom járáskor', type: 'symptom' },
+          { eng: 'Bruising', hun: 'zúzódás / véraláfutás', type: 'symptom' },
+          { eng: 'Ice pack', hun: 'jeges borogatás / jégzselé', type: 'cure' },
+          { eng: 'Depression', hun: 'depresszió', type: 'disease' },
+          { eng: 'Sadness', hun: 'szomorúság', type: 'symptom' },
+          { eng: 'Loss of interest', hun: 'érdeklődés elvesztése', type: 'symptom' },
+          { eng: 'Changes in appetite', hun: 'étvágyváltozás', type: 'symptom' },
+          { eng: 'Antidepressants', hun: 'antidepresszánsok', type: 'cure' },
+          { eng: 'Lifestyle change', hun: 'életmódváltás', type: 'cure' },
+          { eng: 'Chickenpox', hun: 'bárányhimlő', type: 'disease' },
+          { eng: 'Itchy rash/spots', hun: 'viszkető kiütés/foltok', type: 'symptom' },
+          { eng: 'Fever', hun: 'láz', type: 'symptom' },
+          { eng: 'High blood pressure', hun: 'magas vérnyomás', type: 'disease' },
+          { eng: 'Dizziness', hun: 'szédülés', type: 'symptom' },
+          { eng: 'Medication', hun: 'gyógyszeres kezelés', type: 'cure' },
+          { eng: 'Exercise', hun: 'testmozgás', type: 'cure' },
+          { eng: 'Concussion', hun: 'agyrázkódás', type: 'disease' },
+          { eng: 'Confusion', hun: 'zavarodottság', type: 'symptom' },
+        ];
+
+
+        // --- HELPER FUNCTIONS ---
+
+        const shuffleArray = (array) => {
+            let arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        };
+        
+        // --- Reusable Header Component ---
+        const Header = ({ title, icon, onBack, backText, className = "bg-teal-700" }) => (
+            <div className={`${className} p-4 text-white flex justify-between items-center shadow-md`}>
+                <h2 className="text-xl font-bold flex items-center gap-2">{icon} {title}</h2>
+                <button onClick={onBack} className="bg-teal-800 px-4 py-2 rounded hover:bg-teal-900 transition-colors">
+                    {backText}
+                </button>
+            </div>
+        );
+
+
+        // --- VOCABULARY MODULE COMPONENTS ---
+
+        // Exercise 1: Multiple Choice
+        const getMultipleChoiceData = () => {
+            const allHungarian = VOCAB_LIST.map(v => v.hun);
+            const correctVocab = VOCAB_LIST[Math.floor(Math.random() * VOCAB_LIST.length)];
+            
+            let incorrectOptions = [];
+            while (incorrectOptions.length < 3) {
+                const randomHun = allHungarian[Math.floor(Math.random() * allHungarian.length)];
+                if (randomHun !== correctVocab.hun && !incorrectOptions.includes(randomHun)) {
+                    incorrectOptions.push(randomHun);
+                }
+            }
+            
+            const options = shuffleArray([correctVocab.hun, ...incorrectOptions]);
+
+            return {
+                english: correctVocab.eng,
+                options: options,
+                correctAnswer: correctVocab.hun
+            };
+        };
+
+        const MultipleChoice = ({ onComplete }) => {
+            const [question, setQuestion] = useState(getMultipleChoiceData);
+            const [selectedAnswer, setSelectedAnswer] = useState(null);
+            const [submitted, setSubmitted] = useState(false);
+            const [isCorrect, setIsCorrect] = useState(null);
+
+            const handleSubmit = () => {
+                if (!selectedAnswer) return;
+                const correct = selectedAnswer === question.correctAnswer;
+                setIsCorrect(correct);
+                setSubmitted(true);
+            };
+            
+            const handleNext = () => {
+                setQuestion(getMultipleChoiceData());
+                setSelectedAnswer(null);
+                setSubmitted(false);
+                setIsCorrect(null);
+            };
+
+            return (
+                <div className="space-y-6">
+                    <h3 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <Droplet className="w-5 h-5 text-purple-600"/> A) Hungarian Match (MCQ)
+                    </h3>
+                    
+                    <div className="bg-white p-6 rounded-xl shadow-lg border-t-4 border-purple-500 animate-fade-in">
+                        <p className="font-bold text-xl mb-4 text-slate-700">
+                            What is the Hungarian translation for: **"{question.english}"**?
+                        </p>
+                        <div className="space-y-3">
+                            {question.options.map((option, oIndex) => {
+                                const isSelected = selectedAnswer === option;
+                                const isTheCorrectAnswer = option === question.correctAnswer;
+
+                                let buttonClass = 'bg-slate-50 hover:bg-slate-100 border-slate-200';
+                                if (submitted) {
+                                    if (isTheCorrectAnswer) {
+                                        buttonClass = 'bg-green-100 border-green-500 font-bold text-green-800 ring-2 ring-green-300';
+                                    } else if (isSelected) {
+                                        buttonClass = 'bg-red-100 border-red-500 text-red-800 font-bold';
+                                    } else {
+                                        buttonClass = 'bg-slate-50 border-slate-200 opacity-70 cursor-default';
+                                    }
+                                } else if (isSelected) {
+                                    buttonClass = 'bg-blue-100 border-blue-400 ring-2 ring-blue-200';
+                                }
+
+                                return (
+                                    <button
+                                        key={oIndex}
+                                        onClick={() => !submitted && setSelectedAnswer(option)}
+                                        disabled={submitted}
+                                        className={`w-full text-left p-3 rounded-lg border transition-all flex items-center justify-between ${buttonClass}`}
+                                    >
+                                        <span>{option}</span>
+                                        {submitted && isTheCorrectAnswer && <CheckCircle className="w-6 h-6 text-green-600" />}
+                                        {submitted && isSelected && !isTheCorrectAnswer && <XCircle className="w-6 h-6 text-red-600" />}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    
+                    {submitted && (
+                        <div className={`p-4 rounded-lg text-center font-bold text-xl animate-fade-in ${isCorrect ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                            {isCorrect ? 'Correct Answer! 🎉' : 'Incorrect. Try again or move to the next question.'}
+                            <button onClick={handleNext} className="block w-full mt-3 py-2 text-sm bg-purple-600 text-white rounded hover:bg-purple-700">
+                                Next Question
+                            </button>
+                        </div>
+                    )}
+                    
+                    <button 
+                        onClick={submitted ? handleNext : handleSubmit}
+                        disabled={!selectedAnswer && !submitted}
+                        className={`w-full py-3 rounded-lg font-bold text-white transition-colors
+                            ${(!selectedAnswer && !submitted) 
+                                ? 'bg-slate-400 cursor-not-allowed' 
+                                : 'bg-emerald-600 hover:bg-emerald-700'
+                            }
+                        `}
+                    >
+                        {submitted ? 'Next Question' : 'Check Answer'}
+                    </button>
+                    <button onClick={onComplete} className="w-full py-2 text-sm text-slate-500 hover:text-slate-700">Skip to Matching Exercise</button>
+                </div>
+            );
+        };
+
+        // Exercise 2: Matching
+        const getMatchingData = () => {
+            const allVocab = shuffleArray(VOCAB_LIST);
+            const pairCount = 5;
+            const pairs = allVocab.slice(0, pairCount);
+            
+            const englishOptions = shuffleArray(pairs.map(p => ({ id: p.eng, text: p.eng, isEnglish: true, matchId: p.hun })));
+            const hungarianOptions = shuffleArray(pairs.map(p => ({ id: p.hun, text: p.hun, isEnglish: false, matchId: p.eng })));
+
+            return { pairs, englishOptions, hungarianOptions };
+        };
+
+        const MatchingExercise = ({ onComplete }) => {
+            const { pairs, englishOptions: initialEnglish, hungarianOptions: initialHungarian } = useMemo(getMatchingData, []);
+            const [englishOptions, setEnglishOptions] = useState(initialEnglish);
+            const [hungarianOptions, setHungarianOptions] = useState(initialHungarian);
+            const [selectedId, setSelectedId] = useState(null);
+            const [matches, setMatches] = useState({}); // { english_id: hungarian_id }
+
+            const allMatched = Object.keys(matches).length === pairs.length;
+
+            const handleClick = (item) => {
+                if (matches[item.id] || Object.values(matches).includes(item.id)) {
+                    return;
+                }
+                
+                if (selectedId === item.id) {
+                    setSelectedId(null);
+                } else if (!selectedId) {
+                    setSelectedId(item.id);
+                } else {
+                    const selectedItem = [...englishOptions, ...hungarianOptions].find(i => i.id === selectedId);
+                    
+                    if (selectedItem.isEnglish === item.isEnglish) {
+                        setSelectedId(item.id);
+                    } else {
+                        const engItem = selectedItem.isEnglish ? selectedItem : item;
+                        const hunItem = !selectedItem.isEnglish ? selectedItem : item;
+                        
+                        if (engItem.matchId === hunItem.id) {
+                            setMatches(prev => ({ ...prev, [engItem.id]: hunItem.id }));
+                        } else {
+                            setSelectedId('INCORRECT');
+                            setTimeout(() => setSelectedId(null), 500);
+                        }
+                        setSelectedId(null);
+                    }
+                }
+            };
+
+            const renderItem = (item, isEnglish) => {
+                const isMatched = isEnglish ? matches[item.id] : Object.values(matches).includes(item.id);
+                const isSelected = selectedId === item.id;
+                
+                let className = 'bg-white border-slate-200 hover:bg-slate-50';
+                if (isMatched) {
+                    className = 'bg-green-100 border-green-500 text-green-800 cursor-default opacity-80';
+                } else if (isSelected) {
+                    className = 'bg-yellow-100 border-yellow-500 text-slate-800 ring-2 ring-yellow-300';
+                } else if (selectedId === 'INCORRECT') {
+                    className = 'bg-red-100 border-red-500 animate-pulse';
+                }
+
+                return (
+                    <div 
+                        key={item.id}
+                        onClick={() => handleClick(item)}
+                        className={`p-3 rounded-lg border-2 text-center font-medium cursor-pointer transition-all h-16 flex items-center justify-center ${className}`}
+                    >
+                        {item.text}
+                    </div>
+                );
+            };
+
+            return (
+                <div className="space-y-6 animate-fade-in">
+                    <h3 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <Shuffle className="w-5 h-5 text-purple-600"/> B) Match the Pairs
+                    </h3>
+                    <div className="bg-white p-6 rounded-xl shadow-lg border-t-4 border-purple-500">
+                        <p className="text-sm text-slate-600 mb-4">Click one item from the left (Hungarian) and one item from the right (English) to find the 5 correct pairs. Matched pairs turn green.</p>
+                        <div className="flex justify-around gap-4">
+                            {/* Hungarian (Left) */}
+                            <div className="w-1/2 space-y-3">
+                                <h4 className="font-bold text-red-600">Hungarian Expressions (Left)</h4>
+                                {initialHungarian.map(h => renderItem(h, false))}
+                            </div>
+                            {/* English (Right) */}
+                            <div className="w-1/2 space-y-3">
+                                <h4 className="font-bold text-blue-600">English Expressions (Right)</h4>
+                                {initialEnglish.map(e => renderItem(e, true))}
+                            </div>
+                        </div>
+
+                        <p className="mt-4 font-semibold text-slate-700 text-center">Pairs Matched: <span className="text-purple-600 text-lg">{Object.keys(matches).length}</span> / {pairs.length}</p>
+                    </div>
+
+                    <button 
+                        onClick={onComplete}
+                        className={`w-full py-3 rounded-lg font-bold text-white transition-colors
+                            ${allMatched 
+                                ? 'bg-blue-600 hover:bg-blue-700' 
+                                : 'bg-slate-400 cursor-not-allowed'
+                            }
+                        `}
+                    >
+                        {allMatched ? 'All Matched! Continue to Symptoms Check' : `Finish Later (Matched ${Object.keys(matches).length}/5)`}
+                    </button>
+                    <button onClick={onComplete} className="w-full py-2 text-sm text-slate-500 hover:text-slate-700">Skip to Symptoms Check</button>
+                </div>
+            );
+        };
+        
+        // Exercise 3: Disease-Symptom Matching (C) - IMPLEMENTATION OF USER REQUEST
+        const getSymptomsCheckData = (symptomCount) => {
+            const allSymptoms = VOCAB_LIST.filter(v => v.type === 'symptom').map(v => v.eng);
+            const targetIllness = ILLNESSES[Math.floor(Math.random() * ILLNESSES.length)];
+            
+            // Get all confirmed symptoms for the illness
+            const correctSymptoms = targetIllness.symptoms;
+
+            // Get a pool of available incorrect symptoms
+            let availableIncorrectSymptoms = allSymptoms.filter(s => !correctSymptoms.includes(s));
+            
+            // Determine how many incorrect symptoms to include
+            const numCorrect = correctSymptoms.length;
+            // The user requested 15, but we respect the component's internal logic for count
+            const numIncorrectNeeded = Math.max(0, symptomCount - numCorrect); 
+
+            let incorrectSymptoms = [];
+            let tempAvailable = shuffleArray(availableIncorrectSymptoms);
+            incorrectSymptoms = tempAvailable.slice(0, numIncorrectNeeded);
+            
+            // Get the final options, ensuring we don't exceed the requested count
+            const finalOptions = shuffleArray([...correctSymptoms, ...incorrectSymptoms]);
+            
+            return {
+                illness: targetIllness,
+                options: finalOptions.slice(0, symptomCount),
+                correctSymptoms: correctSymptoms
+            };
+        };
+
+
+        const SymptomsCheck = ({ onComplete }) => {
+            const [symptomCount, setSymptomCount] = useState(10); // Default to 10
+            const [data, setData] = useState(() => getSymptomsCheckData(10));
+            const [selectedSymptoms, setSelectedSymptoms] = useState([]);
+            const [submitted, setSubmitted] = useState(false);
+            const [score, setScore] = useState(0);
+
+            const handleSettingsChange = (newCount) => {
+                setSymptomCount(newCount);
+                setData(getSymptomsCheckData(newCount));
+                setSelectedSymptoms([]);
+                setSubmitted(false);
+                setScore(0);
+            };
+
+            const toggleSymptom = (symptom) => {
+                if (submitted) return;
+                setSelectedSymptoms(prev => 
+                    prev.includes(symptom) ? prev.filter(s => s !== symptom) : [...prev, symptom]
+                );
+            };
+
+            const handleSubmit = () => {
+                const correctPicks = selectedSymptoms.filter(s => data.correctSymptoms.includes(s)).length;
+                // Total required symptoms that are actually present in the displayed options.
+                const totalRequired = data.correctSymptoms.filter(s => data.options.includes(s)).length;
+                
+                let finalScore = 0;
+                if (totalRequired > 0) {
+                    finalScore = (correctPicks / totalRequired) * 100;
+                }
+
+                setScore(Math.round(finalScore));
+                setSubmitted(true);
+            };
+
+            const handleNewGame = () => {
+                setData(getSymptomsCheckData(symptomCount));
+                setSelectedSymptoms([]);
+                setSubmitted(false);
+                setScore(0);
+            };
+            
+            const totalRequired = data.correctSymptoms.filter(s => data.options.includes(s)).length;
+            const correctPicks = selectedSymptoms.filter(s => data.correctSymptoms.includes(s)).length;
+
+            return (
+                <div className="space-y-6 animate-fade-in">
+                    <h3 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <ListChecks className="w-5 h-5 text-purple-600"/> C) Disease-Symptom Match
+                    </h3>
+                    
+                    {/* Settings - Student can choose 10 or 15 */}
+                    <div className="bg-white p-4 rounded-lg shadow-md flex items-center gap-4">
+                        <label className="text-sm font-semibold text-slate-700">Display symptoms:</label>
+                        <div className="flex gap-2">
+                            {[10, 15].map(count => (
+                                <button 
+                                    key={count} 
+                                    onClick={() => handleSettingsChange(count)}
+                                    disabled={submitted}
+                                    className={`px-3 py-1 text-sm rounded transition-colors ${
+                                        symptomCount === count ? 'bg-teal-600 text-white font-bold' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                                    }`}
+                                >
+                                    {count}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    
+                    <div className="bg-white p-6 rounded-xl shadow-lg border-t-4 border-purple-500">
+                        <p className="font-bold text-xl mb-4 text-slate-700 text-center">
+                            Select all the symptoms for: **<span className="text-blue-600">{data.illness.name}</span>**
+                        </p>
+                        
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                            {data.options.map((symptom) => {
+                                const isSelected = selectedSymptoms.includes(symptom);
+                                const isCorrect = data.correctSymptoms.includes(symptom);
+
+                                let buttonClass = 'bg-slate-50 hover:bg-slate-100 border-slate-200';
+                                if (submitted) {
+                                    if (isSelected && isCorrect) {
+                                        buttonClass = 'bg-green-100 border-green-500 text-green-800';
+                                    } else if (isSelected && !isCorrect) {
+                                        buttonClass = 'bg-red-100 border-red-500 text-red-800';
+                                    } else if (!isSelected && isCorrect) {
+                                        // Highlight correct but missed symptoms in yellow
+                                        buttonClass = 'bg-yellow-100 border-yellow-500 text-yellow-800'; 
+                                    } else {
+                                        buttonClass = 'bg-slate-50 border-slate-200 opacity-50 cursor-default';
+                                    }
+                                } else if (isSelected) {
+                                    buttonClass = 'bg-blue-100 border-blue-400';
+                                }
+
+                                return (
+                                    <button
+                                        key={symptom}
+                                        onClick={() => toggleSymptom(symptom)}
+                                        disabled={submitted}
+                                        className={`w-full text-left p-3 rounded-lg border-2 transition-all text-sm font-medium flex items-center justify-between ${buttonClass}`}
+                                    >
+                                        <span>{symptom}</span>
+                                        {submitted && isCorrect && isSelected && <CheckCircle className="w-5 h-5 text-green-600" />}
+                                        {submitted && !isCorrect && isSelected && <XCircle className="w-5 h-5 text-red-600" />}
+                                        {submitted && isCorrect && !isSelected && <span className="text-xs text-yellow-700 font-bold">MISSED</span>}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {submitted && (
+                        <div className={`p-4 rounded-lg text-center font-bold text-xl animate-fade-in ${score >= 70 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                            Score: {score}% Correct!
+                            <p className="text-sm font-normal mt-2">
+                                You identified {correctPicks} of the {totalRequired} required symptoms for **{data.illness.name}**.
+                            </p>
+                            <button onClick={handleNewGame} className="block w-full mt-3 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 flex items-center justify-center gap-2">
+                                <RefreshCw className="w-4 h-4"/> Try New Disease
+                            </button>
+                        </div>
+                    )}
+                    
+                    <button 
+                        onClick={submitted ? handleNewGame : handleSubmit}
+                        disabled={selectedSymptoms.length === 0 && !submitted}
+                        className={`w-full py-3 rounded-lg font-bold text-white transition-colors
+                            ${selectedSymptoms.length === 0 && !submitted 
+                                ? 'bg-slate-400 cursor-not-allowed' 
+                                : 'bg-emerald-600 hover:bg-emerald-700'
+                            }
+                        `}
+                    >
+                        {submitted ? 'Next Challenge' : 'Check Symptoms'}
+                    </button>
+                    <button onClick={onComplete} className="w-full py-2 text-sm text-slate-500 hover:text-slate-700">Finish Vocab</button>
+                </div>
+            );
+        };
+
+        const VocabView = ({ onBack }) => {
+            const [currentExercise, setCurrentExercise] = useState(1);
+            
+            const handleComplete = () => {
+                setCurrentExercise(prev => prev + 1);
+            };
+
+            const renderExercise = () => {
+                switch(currentExercise) {
+                    case 1: return <MultipleChoice onComplete={handleComplete} />;
+                    case 2: return <MatchingExercise onComplete={handleComplete} />;
+                    case 3: return <SymptomsCheck onComplete={handleComplete} />;
+                    default: return (
+                        <div className="text-center bg-white p-10 rounded-xl shadow-lg animate-fade-in">
+                            <Zap className="w-12 h-12 text-teal-600 mx-auto mb-4"/>
+                            <h3 className="text-2xl font-bold text-slate-800 mb-3">All Exercises Complete!</h3>
+                            <p className="text-slate-600 mb-6">You've finished the vocabulary training modules. Time for a new activity!</p>
+                            <button 
+                                onClick={onBack}
+                                className="px-6 py-3 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition-colors"
+                            >
+                                Return to Main Menu
+                            </button>
+                        </div>
+                    );
+                }
+            };
+
+            return (
+                <div className="h-full flex flex-col bg-slate-100 overflow-hidden">
+                    <Header title="Vocabulary Practice Modules" icon={<Zap />} onBack={onBack} backText="Main Menu" className="bg-purple-600" />
+                    <div className="flex-1 overflow-y-auto p-6 max-w-3xl mx-auto w-full">
+                        {renderExercise()}
+                    </div>
+                </div>
+            );
+        };
+
+
+        // --- SORTING MODULE COMPONENT (Drag and Drop) ---
+        
+        const SORT_CATEGORIES = [
+            { id: 'had', name: 'I Have Had This' },
+            { id: 'worst', name: 'The Worst (Most Serious)' },
+            { id: 'least', name: 'The Least Serious' },
+            { id: 'scariest', name: 'The Scariest' }
+        ];
+
+        const IllnessSortingGame = ({ onBack }) => {
+            const initialList = ILLNESSES.map(i => ({ id: i.id, name: i.name }));
+            const [illnessList, setIllnessList] = useState(shuffleArray(initialList));
+            const [categories, setCategories] = useState(SORT_CATEGORIES.reduce((acc, cat) => ({ ...acc, [cat.id]: [] }), {}));
+            const [draggingId, setDraggingId] = useState(null);
+
+            const handleDragStart = (e, illnessId) => {
+                setDraggingId(illnessId);
+                e.dataTransfer.setData("illnessId", illnessId);
+            };
+
+            const handleDragOver = (e) => {
+                e.preventDefault();
+            };
+
+            const handleDrop = (e, categoryId) => {
+                e.preventDefault();
+                const illnessId = e.dataTransfer.getData("illnessId");
+                const illness = ILLNESSES.find(i => i.id === illnessId);
+                
+                // 1. Remove from all other categories/lists
+                setIllnessList(prev => prev.filter(i => i.id !== illnessId));
+                setCategories(prev => {
+                    const newCategories = { ...prev };
+                    Object.keys(newCategories).forEach(catId => {
+                        newCategories[catId] = newCategories[catId].filter(i => i.id !== illnessId);
+                    });
+                    
+                    // 2. Add to the new category
+                    newCategories[categoryId] = [...newCategories[categoryId], { id: illnessId, name: illness.name }];
+                    return newCategories;
+                });
+                setDraggingId(null);
+            };
+            
+            const handleReset = () => {
+                 setIllnessList(shuffleArray(initialList));
+                 setCategories(SORT_CATEGORIES.reduce((acc, cat) => ({ ...acc, [cat.id]: [] }), {}));
+            };
+
+            return (
+                <div className="h-full flex flex-col bg-slate-100 overflow-hidden">
+                    <Header title="Illness Sorting Game" icon={<ClipboardList />} onBack={onBack} backText="Main Menu" className="bg-pink-600" />
+                    <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                        <p className="text-slate-600 text-center">Drag the illnesses from the list below into the categories that best describe them based on your personal opinion.</p>
+
+                        {/* Draggable Source List */}
+                        <div className="bg-white p-4 rounded-lg shadow-md border-t-4 border-slate-400">
+                            <h3 className="font-bold text-slate-700 mb-3">Illnesses to Sort ({illnessList.length} remaining)
+                                <button onClick={handleReset} className="ml-4 text-xs font-normal text-red-500 hover:text-red-700">Reset All</button>
+                            </h3>
+                            <div className="flex flex-wrap gap-2">
+                                {illnessList.map(illness => (
+                                    <div 
+                                        key={illness.id}
+                                        draggable
+                                        onDragStart={(e) => handleDragStart(e, illness.id)}
+                                        className="drag-source px-3 py-1 bg-blue-100 text-blue-800 border border-blue-200 rounded-full text-sm font-medium shadow-sm hover:bg-blue-200 transition-colors"
+                                    >
+                                        {illness.name}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Drop Targets (Categories) */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {SORT_CATEGORIES.map(category => (
+                                <div 
+                                    key={category.id}
+                                    onDragOver={handleDragOver}
+                                    onDrop={(e) => handleDrop(e, category.id)}
+                                    className={`drop-target p-4 rounded-lg shadow-inner border-2 transition-all ${draggingId ? 'border-pink-300 bg-pink-50' : 'border-slate-300 bg-white'}`}
+                                >
+                                    <h4 className="font-bold text-lg text-pink-700 mb-3 border-b pb-2">{category.name}</h4>
+                                    <div className="flex flex-wrap gap-2">
+                                        {categories[category.id].map(illness => (
+                                            <div 
+                                                key={illness.id}
+                                                className="px-3 py-1 bg-pink-100 text-pink-800 border border-pink-200 rounded-full text-sm font-medium shadow-sm"
+                                            >
+                                                {illness.name}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+
+        // --- MAIN APPLICATION COMPONENT ---
+
+        const App = () => {
+          const [currentView, setCurrentView] = useState('welcome');
+
+          const WelcomeView = ({ onSelectView }) => (
+            <div className="flex flex-col items-center justify-center h-full bg-slate-50 text-center p-8">
+              <div className="bg-white p-8 rounded-2xl shadow-xl max-w-lg w-full">
+                <div className="flex justify-center mb-4">
+                  <Stethoscope className="text-teal-600 w-16 h-16" />
+                </div>
+                <h1 className="text-4xl font-bold text-slate-800 mb-2">Dr. English Learning Hub</h1>
+                <p className="text-slate-600 mb-8">
+                  Choose an exercise to begin your medical English practice.
+                </p>
+                <div className="space-y-4">
+                  <button 
+                    onClick={() => onSelectView('vocab')}
+                    className="w-full py-4 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold text-lg flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Zap className="mr-2" /> Vocabulary Exercises (MCQ, Matching, Symptoms)
+                  </button>
+                  <button 
+                    onClick={() => onSelectView('sorting')}
+                    className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white rounded-lg font-bold text-lg flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <ClipboardList className="mr-2" /> Illness Sorting Game
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+
+          return (
+            <div className="h-screen w-full bg-slate-200 text-slate-800 font-sans">
+              {currentView === 'welcome' && (
+                <WelcomeView onSelectView={setCurrentView} />
+              )}
+              {currentView === 'vocab' && (
+                <VocabView onBack={() => setCurrentView('welcome')} />
+              )}
+              {currentView === 'sorting' && (
+                <IllnessSortingGame onBack={() => setCurrentView('welcome')} />
+              )}
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
