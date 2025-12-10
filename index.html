@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dr. English Learning Modules - Final</title>
+    <title>Dr. English Learning Modules - Final v2</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
@@ -311,9 +311,10 @@
         };
 
         const MatchingExercise = ({ onComplete }) => {
-            const { pairs, englishOptions: initialEnglish, hungarianOptions: initialHungarian } = useMemo(getMatchingData, []);
-            const [englishOptions, setEnglishOptions] = useState(initialEnglish);
-            const [hungarianOptions, setHungarianOptions] = useState(initialHungarian);
+            // UPDATED: Now storing all round data in state so we can refresh it
+            const [roundData, setRoundData] = useState(getMatchingData);
+            const { pairs, englishOptions, hungarianOptions } = roundData;
+            
             const [selectedId, setSelectedId] = useState(null);
             const [matches, setMatches] = useState({}); // { english_id: hungarian_id }
 
@@ -346,6 +347,12 @@
                         setSelectedId(null);
                     }
                 }
+            };
+
+            const handleNewRound = () => {
+                setRoundData(getMatchingData());
+                setMatches({});
+                setSelectedId(null);
             };
 
             const renderItem = (item, isEnglish) => {
@@ -383,35 +390,53 @@
                             {/* Hungarian (Left) */}
                             <div className="w-1/2 space-y-3">
                                 <h4 className="font-bold text-red-600">Hungarian Expressions (Left)</h4>
-                                {initialHungarian.map(h => renderItem(h, false))}
+                                {hungarianOptions.map(h => renderItem(h, false))}
                             </div>
                             {/* English (Right) */}
                             <div className="w-1/2 space-y-3">
                                 <h4 className="font-bold text-blue-600">English Expressions (Right)</h4>
-                                {initialEnglish.map(e => renderItem(e, true))}
+                                {englishOptions.map(e => renderItem(e, true))}
                             </div>
                         </div>
 
                         <p className="mt-4 font-semibold text-slate-700 text-center">Pairs Matched: <span className="text-purple-600 text-lg">{Object.keys(matches).length}</span> / {pairs.length}</p>
                     </div>
 
-                    <button 
-                        onClick={onComplete}
-                        className={`w-full py-3 rounded-lg font-bold text-white transition-colors
-                            ${allMatched 
-                                ? 'bg-blue-600 hover:bg-blue-700' 
-                                : 'bg-slate-400 cursor-not-allowed'
-                            }
-                        `}
-                    >
-                        {allMatched ? 'All Matched! Continue to Symptoms Check' : `Finish Later (Matched ${Object.keys(matches).length}/5)`}
-                    </button>
-                    <button onClick={onComplete} className="w-full py-2 text-sm text-slate-500 hover:text-slate-700">Skip to Symptoms Check</button>
+                    {allMatched ? (
+                        <div className="space-y-3 animate-fade-in">
+                             <div className="p-4 bg-green-100 text-green-800 rounded-lg text-center font-bold text-xl">
+                                 🎉 Perfect! All pairs matched.
+                             </div>
+                             <button
+                                 onClick={handleNewRound}
+                                 className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold transition-colors flex items-center justify-center gap-2"
+                             >
+                                 <RefreshCw className="w-5 h-5" /> Play Another Round (New Words)
+                             </button>
+                             <button
+                                 onClick={onComplete}
+                                 className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-colors"
+                             >
+                                 Continue to Symptoms Check <CheckCircle className="inline ml-2 w-5 h-5"/>
+                             </button>
+                        </div>
+                    ) : (
+                        <div>
+                            <button 
+                                onClick={onComplete}
+                                disabled={!allMatched}
+                                className="w-full py-3 rounded-lg font-bold text-white bg-slate-400 cursor-not-allowed transition-colors"
+                            >
+                                Finish Matching to Continue
+                            </button>
+                             <button onClick={onComplete} className="w-full py-2 text-sm text-slate-500 hover:text-slate-700 mt-2">Skip to Symptoms Check</button>
+                        </div>
+                    )}
                 </div>
             );
         };
         
-        // Exercise 3: Disease-Symptom Matching (C) - IMPLEMENTATION OF USER REQUEST
+        // Exercise 3: Disease-Symptom Matching (C)
         const getSymptomsCheckData = (symptomCount) => {
             const allSymptoms = VOCAB_LIST.filter(v => v.type === 'symptom').map(v => v.eng);
             const targetIllness = ILLNESSES[Math.floor(Math.random() * ILLNESSES.length)];
